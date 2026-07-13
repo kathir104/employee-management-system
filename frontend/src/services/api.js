@@ -1,77 +1,66 @@
-const API_BASE_URL = '/api/employees';
+import axios from 'axios';
 
-// Helper for making requests
-const makeRequest = async (url, options = {}) => {
-  try {
-    const response = await fetch(url, {
-      headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-      },
-      ...options
-    });
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      // Return structured validation or conflict messages if available
-      const errorMessage = data.message || `API error (Status: ${response.status})`;
-      const error = new Error(errorMessage);
-      error.status = response.status;
-      error.errors = data.errors || [];
-      throw error;
-    }
-
-    return data;
-  } catch (error) {
-    console.error(`Request to ${url} failed:`, error);
-    throw error;
+const api = axios.create({
+  baseURL: '', // Relative base path using Vite proxy config
+  timeout: 10000,
+  headers: {
+    'Content-Type': 'application/json'
   }
-};
+});
 
 export const apiService = {
-  // Fetch dashboard stats
-  getStats: () => {
-    return makeRequest(`${API_BASE_URL}/stats`);
+  // 1. Fetch dashboard statistics
+  getDashboardStats: async () => {
+    const response = await api.get('/api/employees/dashboard');
+    return response.data;
   },
 
-  // Fetch employees list with query parameters
-  getEmployees: (filters = {}) => {
-    const params = new URLSearchParams();
-    if (filters.search) params.append('search', filters.search);
-    if (filters.department) params.append('department', filters.department);
-    if (filters.status) params.append('status', filters.status);
+  // 2. Fetch employee records with query parameters
+  getEmployees: async (filters = {}) => {
+    const params = {};
+    if (filters.search) params.search = filters.search;
+    if (filters.department && filters.department !== 'All') params.department = filters.department;
+    if (filters.status && filters.status !== 'All') params.status = filters.status;
+    if (filters.page) params.page = filters.page;
+    if (filters.limit) params.limit = filters.limit;
+    if (filters.sortBy) params.sortBy = filters.sortBy;
+    if (filters.sortOrder) params.sortOrder = filters.sortOrder;
 
-    const queryString = params.toString();
-    const url = queryString ? `${API_BASE_URL}?${queryString}` : API_BASE_URL;
-    return makeRequest(url);
+    const response = await api.get('/api/employees', { params });
+    return response.data;
   },
 
-  // Get employee by ID
-  getEmployeeById: (id) => {
-    return makeRequest(`${API_BASE_URL}/${id}`);
+  // 3. Get single employee details
+  getEmployeeById: async (id) => {
+    const response = await api.get(`/api/employees/${id}`);
+    return response.data;
   },
 
-  // Create new employee
-  createEmployee: (employeeData) => {
-    return makeRequest(API_BASE_URL, {
-      method: 'POST',
-      body: JSON.stringify(employeeData)
+  // 4. Create new employee (multipart for image upload)
+  createEmployee: async (formData) => {
+    const response = await api.post('/api/employees', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data'
+      }
     });
+    return response.data;
   },
 
-  // Update existing employee
-  updateEmployee: (id, employeeData) => {
-    return makeRequest(`${API_BASE_URL}/${id}`, {
-      method: 'PUT',
-      body: JSON.stringify(employeeData)
+  // 5. Update existing employee (multipart for image upload)
+  updateEmployee: async (id, formData) => {
+    const response = await api.put(`/api/employees/${id}`, formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data'
+      }
     });
+    return response.data;
   },
 
-  // Delete employee
-  deleteEmployee: (id) => {
-    return makeRequest(`${API_BASE_URL}/${id}`, {
-      method: 'DELETE'
-    });
+  // 6. Delete employee
+  deleteEmployee: async (id) => {
+    const response = await api.delete(`/api/employees/${id}`);
+    return response.data;
   }
 };
+
+export default api;
