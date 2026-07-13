@@ -137,6 +137,17 @@ const Login = () => {
             </Button>
           </form>
 
+          <div className="text-center mt-5 text-xs text-slate-500 dark:text-slate-450">
+            Don't have an account?{' '}
+            <button
+              type="button"
+              onClick={() => navigate('/signup')}
+              className="font-bold text-blue-600 hover:text-blue-700 dark:text-blue-400 cursor-pointer"
+            >
+              Sign Up here
+            </button>
+          </div>
+
           {/* Quick Info Credentials Box */}
           <div className="mt-6 p-4 rounded-2xl bg-blue-50/50 dark:bg-blue-950/20 border border-blue-100/50 dark:border-blue-900/30">
             <div className="flex items-start gap-3">

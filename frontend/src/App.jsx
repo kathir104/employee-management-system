@@ -15,6 +15,7 @@ import Card from './components/Card/Card';
 
 // Pages
 import Login from './pages/Login/Login';
+import Signup from './pages/Signup/Signup';
 
 // Admin Pages
 import AdminDashboard from './pages/admin/Dashboard';
@@ -113,6 +114,7 @@ function App() {
           <Routes>
             {/* Public Access Login Route */}
             <Route path="/login" element={<Login />} />
+            <Route path="/signup" element={<Signup />} />
 
             {/* Root Path Selector */}
             <Route path="/" element={<RootRedirect />} />
