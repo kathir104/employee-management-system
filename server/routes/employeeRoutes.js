@@ -3,12 +3,12 @@ import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
 import { employeeController } from '../controllers/employeeController.js';
-import { dashboardController } from '../controllers/dashboardController.js';
-import { validateEmployee } from '../validations/employeeValidation.js';
+import { validateCreateEmployee, validateUpdateEmployee } from '../validations/employeeValidation.js';
+import authMiddleware from '../middleware/authMiddleware.js';
+import authorizeRoles from '../middleware/roleMiddleware.js';
 
 const router = express.Router();
 
-// Ensure upload folder exists
 const uploadDir = './uploads';
 if (!fs.existsSync(uploadDir)) {
   fs.mkdirSync(uploadDir, { recursive: true });
@@ -44,28 +44,32 @@ const upload = multer({
   fileFilter
 });
 
-// Dashboard Statistics Route
-router.get('/dashboard', dashboardController.getDashboardStats);
+// All employee routes require active session
+router.use(authMiddleware);
 
-// Employee CRUD Routes
-router.get('/', employeeController.getEmployees);
-router.get('/:id', employeeController.getEmployeeById);
+// Get employees and view profiles (Accessible by Admin and Manager)
+router.get('/', authorizeRoles('Admin', 'Manager'), employeeController.getEmployees);
+router.get('/:id', authorizeRoles('Admin', 'Manager'), employeeController.getEmployeeById);
 
-// Create and Update routes must run upload middleware before validation checks
+// Create employee (Accessible by Admin and Manager)
 router.post(
   '/', 
+  authorizeRoles('Admin', 'Manager'),
   upload.single('avatar'), 
-  validateEmployee, 
+  validateCreateEmployee, 
   employeeController.createEmployee
 );
 
+// Edit profile (Accessible by Admin and Manager)
 router.put(
   '/:id', 
+  authorizeRoles('Admin', 'Manager'),
   upload.single('avatar'), 
-  validateEmployee, 
+  validateUpdateEmployee, 
   employeeController.updateEmployee
 );
 
-router.delete('/:id', employeeController.deleteEmployee);
+// Delete profile (Strictly restricted to Admin role)
+router.delete('/:id', authorizeRoles('Admin'), employeeController.deleteEmployee);
 
 export default router;

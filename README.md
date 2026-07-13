@@ -1,58 +1,68 @@
-# EmpSphere - MERN Employee Management System
+# EmpSphere - Role-Based Employee Management System (MERN Stack)
 
-EmpSphere is a production-grade, enterprise-ready Employee Management System built using the **MERN Stack** (MongoDB, Express.js, React.js, Node.js) and styled with the native compiler-based **Tailwind CSS v4**. It features interactive dashboards, dynamic charts, CSV lists exporting, profile photo uploads, pagination sorting, and forms validated by React Hook Form & Yup.
+EmpSphere is a production-grade, enterprise HR management portal built using the **MERN Stack** (MongoDB, Express.js, React.js, Node.js) and styled with native **Tailwind CSS v4**. It features secure JWT access tokens, role-based access control (RBAC), three custom dashboard panels, department-wise cascade updates, reports prints, dynamic aggregate charts, CSV exports, and photo uploads.
 
 ---
 
 ## 🛠️ Tech Stack & Dependencies
 
-### Frontend (`frontend/`)
+### Frontend Client (`frontend/`)
 *   **Core**: React v19 (Vite scaffolding)
 *   **Styling**: Tailwind CSS v4 (with `@tailwindcss/vite` integration)
 *   **Routing**: React Router DOM v6
+*   **State Management**: Context API (Auth session handling)
 *   **Icons**: Lucide React
-*   **Charts**: Chart.js & React ChartJS 2
+*   **Charts**: Chart.js & React-Chartjs-2
 *   **Forms & Validation**: React Hook Form with Yup Schema Resolver
-*   **HTTP Client**: Axios
+*   **HTTP Client**: Axios (automatic Bearer headers injector)
 *   **Notifications**: React Toastify
 
-### Backend (`server/`)
+### Backend Server (`server/`)
 *   **Runtime**: Node.js & Express.js
 *   **Database**: MongoDB with Mongoose ODM
+*   **Authentication**: JWT (`jsonwebtoken`) & Hashed Passwords (`bcryptjs`)
 *   **File Uploads**: Multer (stores avatars in local folder, serves static files)
 *   **API Validation**: Express Validator
 *   **Development Tools**: Nodemon, Dotenv, Cors
 
 ---
 
-## 📁 Folder Structure
-
-This project follows a highly modular, scalable MVC structure designed for medium-to-large business applications.
+## 📁 Modular Folder Structure
 
 ```
 d:\Management\
-├── server/               # MERN Backend
-│   ├── config/           # Database connections
+├── server/                 # MERN Backend
+│   ├── config/             # Database connection setups
 │   │   └── db.js
-│   ├── controllers/      # Route request controllers
+│   ├── controllers/        # Request action processors
+│   │   ├── authController.js
+│   │   ├── deptController.js
 │   │   ├── employeeController.js
-│   │   └── dashboardController.js
-│   ├── middleware/       # Exception handlers & file filters
-│   │   └── errorHandler.js
-│   ├── models/           # Mongoose schemas
-│   │   └── Employee.js
-│   ├── routes/           # REST Router paths
-│   │   └── employeeRoutes.js
-│   ├── validations/      # Express validator schemas
+│   │   └── dashController.js
+│   ├── middleware/         # Security guards & static maps
+│   │   ├── authMiddleware.js   # JWT token verifier
+│   │   ├── roleMiddleware.js   # RBAC permission checker
+│   │   └── errorHandler.js     # Centralized exceptions handler
+│   ├── models/             # Mongoose schemas
+│   │   ├── User.js         # Credentials profile
+│   │   ├── Employee.js     # Detail HR records
+│   │   └── Department.js   # Company business divisions
+│   ├── routes/             # REST endpoint setups
+│   │   ├── authRoutes.js
+│   │   ├── deptRoutes.js
+│   │   ├── employeeRoutes.js
+│   │   └── dashRoutes.js
+│   ├── validations/        # Request body validators
+│   │   ├── authValidation.js
+│   │   ├── deptValidation.js
 │   │   └── employeeValidation.js
-│   ├── uploads/          # Profile pictures uploaded by Multer
-│   ├── .env              # Server options
-│   ├── app.js            # Express middleware mounts
-│   ├── server.js         # Port listener start script
-│   └── test_mongoose_api.js # Database integration check script
-└── frontend/             # React + Tailwind v4 Client
+│   ├── uploads/            # Multer profile avatars directory
+│   ├── app.js              # Routing and CORS rules mapping
+│   ├── server.js           # Server listen launcher
+│   └── seed.js             # Multi-role database populator
+└── frontend/               # React v19 Client
     ├── src/
-    │   ├── components/   # Atomic, reusable UI controls
+    │   ├── components/     # Reusable UI controls
     │   │   ├── Button/
     │   │   ├── Card/
     │   │   ├── Modal/
@@ -65,34 +75,84 @@ d:\Management\
     │   │   ├── FilterBar/
     │   │   ├── Pagination/
     │   │   └── Loader/
-    │   ├── pages/        # Route views
-    │   │   ├── Dashboard/
-    │   │   ├── Employees/
-    │   │   ├── AddEmployee/
-    │   │   ├── EditEmployee/
-    │   │   └── ViewEmployee/
-    │   ├── layouts/      # Dashboard skeleton
+    │   ├── pages/          # View screens
+    │   │   ├── Login/
+    │   │   ├── admin/      # Admin panels
+    │   │   │   ├── Dashboard.jsx
+    │   │   │   ├── Employees.jsx
+    │   │   │   ├── AddEmployee.jsx
+    │   │   │   ├── EditEmployee.jsx
+    │   │   │   ├── ViewEmployee.jsx
+    │   │   │   ├── Departments.jsx
+    │   │   │   └── Reports.jsx
+    │   │   ├── manager/    # Manager panels
+    │   │   │   └── Dashboard.jsx
+    │   │   └── employee/   # Employee panels
+    │   │       └── Dashboard.jsx
+    │   ├── layouts/        # Shell layout wireframe
     │   │   └── DashboardLayout.jsx
-    │   ├── services/     # Axios client configurations
+    │   ├── routes/         # Guards and path routing
+    │   │   └── RoleGuard.jsx
+    │   ├── services/       # Axios API client
     │   │   └── api.js
-    │   ├── context/      # Theme contexts (Dark Mode toggles)
+    │   ├── context/        # Global states
+    │   │   ├── AuthContext.jsx
     │   │   └── ThemeContext.jsx
-    │   ├── constants/    # Centralized department arrays
+    │   ├── constants/      # Shared lists
     │   │   └── index.js
-    │   ├── utils/        # CSV exporters and data formats
+    │   ├── utils/          # CSV handlers
     │   │   └── csvExport.js
-    │   ├── App.jsx       # Routing configurations
-    │   └── index.css     # Tailwind v4 import directives
+    │   ├── App.jsx         # Routes binding entry
+    │   └── index.css       # Tailwind imports
     ├── package.json
     └── vite.config.js
 ```
 
 ---
 
+## 🔒 Security & Roles Matrix
+
+| Action / Panel | Administrator (`Admin`) | Team Manager (`Manager`) | Staff Employee (`Employee`) |
+| :--- | :---: | :---: | :---: |
+| **System Dashboards** | Full Core Aggregates | Department team stats | Personal detail cards & teammates |
+| **Employee Directories** | View / Add / Edit / Delete | View / Add / Edit *(own dept)* | Restricted |
+| **Department Modules** | Full CRUD | View list in dropdowns | Restricted |
+| **Analytics Reports** | Export CSV / Print PDF | Restricted | Restricted |
+| **Personal Settings** | Settings under construction | Settings under construction | Edit address, emergency info & password |
+
+---
+
+## 🔗 REST API Endpoint Specifications
+
+### 1. Authentication
+*   `POST /api/auth/login` - Public sign-in. Validates credentials and returns signed JWT access token.
+*   `POST /api/auth/logout` - Logs out user session.
+*   `GET /api/auth/profile` - Protected session fetcher. Returns current user details.
+
+### 2. Employees Directory
+*   `GET /api/employees` - List employees with paginated searches and filters. Restricted to Admin and Manager. *(For Managers, filters roster to their department)*.
+*   `GET /api/employees/:id` - Fetch single employee. Restricted to Admin and Manager.
+*   `POST /api/employees` - Onboard employee profile and create credentials. Restricted to Admin and Manager.
+*   `PUT /api/employees/:id` - Edit employee. Restricted to Admin and Manager.
+*   `DELETE /api/employees/:id` - Delete employee profile and linked user credentials. Restricted to Admin.
+
+### 3. Departments Module
+*   `GET /api/departments` - List company divisions.
+*   `POST /api/departments` - Create new department. Restricted to Admin.
+*   `PUT /api/departments/:id` - Update department. Cascades updates to linked employees. Restricted to Admin.
+*   `DELETE /api/departments/:id` - Delete department (verifies department contains 0 employees). Restricted to Admin.
+
+### 4. Dashboards Analytics
+*   `GET /api/dashboard/admin` - Admin stats, onboarding metrics, monthly join lists.
+*   `GET /api/dashboard/manager` - Department-scoped team counts and hiring trendlines.
+*   `GET /api/dashboard/employee` - Own details, teammate lists, and department metadata.
+
+---
+
 ## 🚀 Setup & Installation Instructions
 
 ### Prerequisites
-Make sure you have Node.js (v18+) and **MongoDB** (local community server or an active Atlas connection URL) ready.
+Make sure you have node (v18+) and **MongoDB** (local server running on `mongodb://localhost:27017` or Atlas URL) ready.
 
 ---
 
@@ -105,105 +165,62 @@ Make sure you have Node.js (v18+) and **MongoDB** (local community server or an 
    ```bash
    npm install
    ```
-3. Create a `.env` file inside `server/`:
+3. Create a `.env` file in the `server/` root:
    ```env
    PORT=5000
    MONGODB_URI=mongodb://localhost:27017/ems
+   JWT_SECRET=empsphere_jwt_secret_key_123
    ```
-4. (Optional) Run the database integration test script to verify Mongo queries:
+4. Run the multi-role database seeder:
    ```bash
-   node test_mongoose_api.js
+   node seed.js
    ```
-5. Start the backend server in development mode:
+5. Start the backend dev server:
    ```bash
    npm run dev
    ```
-   *The backend will be running at [http://localhost:5000](http://localhost:5000).*
 
 ---
 
-### Step 2: Set up the Frontend Client
-1. Open a new terminal window and navigate to the `frontend` folder:
+### Step 2: Set up the Frontend React Client
+1. Navigate to the `frontend` folder:
    ```bash
    cd ../frontend
    ```
-2. Install packages (using legacy peer deps to resolve React 19 peer configs):
+2. Install client dependencies (use legacy peer deps flag due to React 19 libraries):
    ```bash
    npm install --legacy-peer-deps
    ```
-3. Start the Vite React client:
+3. Start the Vite React client dev server:
    ```bash
    npm run dev
    ```
-   *The React app will be compiled and launched at [http://localhost:3000/](http://localhost:3000/). All network calls matching `/api/*` will automatically proxy to the backend server running on port `5000`.*
+4. Open your browser and navigate to: **`http://localhost:3000/`**
 
 ---
 
-## 📝 API Documentation
-
-All routes are mounted relative to the base URL: `/api/employees`.
-
-| Method | Endpoint | Form/Request Payload | Success | Description |
-| :--- | :--- | :--- | :--- | :--- |
-| **GET** | `/dashboard` | *None* | `200 OK` | Fetch statistics, trends, and recent lists |
-| **GET** | `/` | Query params: `search`, `department`, `status`, `page`, `sortBy` | `200 OK` | Fetch paginated, sorted, and filtered lists |
-| **GET** | `/:id` | *None* | `200 OK` | Fetch single employee profile detail |
-| **POST** | `/` | Form Data (JSON payload + optional `avatar` file) | `201 Created` | Create new employee profile |
-| **PUT** | `/:id` | Form Data (JSON payload + optional `avatar` file) | `200 OK` | Update employee profile properties |
-| **DELETE**| `/:id` | *None* | `200 OK` | Remove record from database |
+## 🔑 Demo Logins
+To evaluate role-based permissions, use the following credentials:
+*   **Admin**: `admin@empsphere.com` / password: `admin123`
+*   **Manager**: `manager@empsphere.com` / password: `manager123`
+*   **Employee**: `employee@empsphere.com` / password: `employee123`
 
 ---
 
-## 💻 Portal Features Demo Accounts
+## ⚙️ Deployment Guide
 
-For demo evaluations, the login page is stubbed with these administrator credentials:
-*   **Email**: `admin@empsphere.com`
-*   **Password**: `admin123`
+### Backend (`server/` deployed to Render)
+1. Add a `start` script in `server/package.json`: `"start": "node server.js"`.
+2. Push your repository to GitHub.
+3. Link your repository in Render and create a **Web Service**.
+4. Set env variables (`MONGODB_URI`, `JWT_SECRET`, `PORT`).
 
----
+### Database (MongoDB Atlas)
+1. Set up a free cluster in MongoDB Atlas.
+2. In network security, allow IP access (or `0.0.0.0/0` for testing).
+3. Copy connection string and paste it into the backend `.env` as `MONGODB_URI`.
 
-## 🔄 App Integration Flows
-
-### Validation System
-1. **Frontend Validation (Yup)**: Prevents form submissions if inputs are empty or fail length/pattern checks. Inputs scroll to top to reveal errors.
-2. **Backend Validation (Express Validator)**: Validates requests at route execution. Disallows operations if fields are formatted incorrectly.
-3. **Database Constraints (Mongoose)**: Indexes schemas uniquely. Attempting to add an existing email throws a `409 Conflict` database exception caught by our centralized error handler.
-
-### File Uploads (Avatar photos)
-1. User selects a file in `EmployeeForm` → file is read in `FileReader` and rendered inside the preview box.
-2. Submission packs inputs into a `FormData` object.
-3. Express matches `upload.single('avatar')` via Multer, writes the file to the `./uploads` directory with a unique timestamp suffix, and injects `/uploads/filename` into the model's `avatar` property.
-
-### Charts & Aggregations
-1. Accessing the dashboard triggers aggregations inside `dashboardController.js`.
-2. Total/Active/Inactive counts are fetched via `countDocuments`.
-3. Department distributions and monthly onboarding trendlines are compiled using Mongo group pipeline aggregations (`$group`, `$year`, `$month`, `$sum`).
-4. Values are plotted in the client using `Line` and `Pie` React-Chartjs wrappers.
-
----
-
-## 🌐 Production Deployment Steps
-
-### Backend (Render)
-1. Push your code to GitHub.
-2. Create a new Web Service on Render.
-3. Link your GitHub repository.
-4. Set Build Command: `cd server && npm install`
-5. Set Start Command: `cd server && node server.js`
-6. Add Environment Variables:
-   *   `MONGODB_URI`: Set to your MongoDB Atlas connection string.
-   *   `PORT`: `5000` (or dynamic).
-
-### Frontend (Vercel)
-1. Create a new project on Vercel and link your GitHub repository.
-2. Choose **Vite** as framework preset.
-3. Set Root Directory: `frontend`
-4. Set Build Command: `npm run build`
-5. Configure Vercel Routing Proxy: Create a `frontend/vercel.json` to proxy `/api` calls if you are mapping backend routing:
-   ```json
-   {
-     "rewrites": [
-       { "source": "/api/(.*)", "destination": "https://your-backend-render-url.onrender.com/api/$1" }
-     ]
-   }
-   ```
+### Frontend (`frontend/` deployed to Vercel)
+1. Create a `vercel.json` rewrite file if deploying standalone, or set up static build output.
+2. Import project into Vercel dashboard.
+3. Configure the Vite base URL endpoint variables.

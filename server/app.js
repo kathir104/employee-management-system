@@ -1,8 +1,13 @@
 import express from 'express';
 import cors from 'cors';
 import path from 'path';
-import employeeRoutes from './routes/employeeRoutes.js';
 import errorHandler from './middleware/errorHandler.js';
+
+// Route imports
+import authRoutes from './routes/authRoutes.js';
+import deptRoutes from './routes/deptRoutes.js';
+import employeeRoutes from './routes/employeeRoutes.js';
+import dashRoutes from './routes/dashRoutes.js';
 
 const app = express();
 
@@ -16,11 +21,14 @@ app.use(cors({
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// Static route to access profile photos upload folder
+// Serve profile uploads statically
 app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
 
 // Routes mount
+app.use('/api/auth', authRoutes);
+app.use('/api/departments', deptRoutes);
 app.use('/api/employees', employeeRoutes);
+app.use('/api/dashboard', dashRoutes);
 
 // API Health Check
 app.get('/health', (req, res) => {

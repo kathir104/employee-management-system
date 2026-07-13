@@ -18,7 +18,8 @@ const EmployeeTable = ({
   onDelete, 
   sortBy, 
   sortOrder, 
-  onSort 
+  onSort,
+  hideDeleteAction = false
 }) => {
 
   const formatDate = (dateStr) => {
@@ -184,13 +185,15 @@ const EmployeeTable = ({
                   </button>
 
                   {/* Delete Profile */}
-                  <button
-                    onClick={() => onDelete(emp)}
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:text-red-400 dark:hover:bg-red-950/30 transition-all cursor-pointer"
-                    title="Delete Record"
-                  >
-                    <Trash2 size={16} />
-                  </button>
+                  {!hideDeleteAction && (
+                    <button
+                      onClick={() => onDelete(emp)}
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:text-red-400 dark:hover:bg-red-950/30 transition-all cursor-pointer"
+                      title="Delete Record"
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  )}
                 </div>
               </td>
             </tr>

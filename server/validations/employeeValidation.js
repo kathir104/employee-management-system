@@ -1,6 +1,7 @@
 import { body, validationResult } from 'express-validator';
 
-export const validateEmployee = [
+// Base rules shared by create and update
+const baseRules = [
   body('fullName')
     .trim()
     .notEmpty().withMessage('Full Name is required')
@@ -31,17 +32,41 @@ export const validateEmployee = [
   body('status')
     .optional()
     .isIn(['Active', 'Inactive']).withMessage('Status must be Active or Inactive'),
+  
+  body('address')
+    .optional()
+    .trim(),
+  
+  body('emergencyContact')
+    .optional()
+    .trim()
+];
 
-  // Validation checker middleware
-  (req, res, next) => {
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
-      return res.status(400).json({
-        success: false,
-        message: 'Validation failed',
-        errors: errors.array().map((err) => err.msg)
-      });
-    }
-    next();
+// Checker middleware
+const checkErrors = (req, res, next) => {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) {
+    return res.status(400).json({
+      success: false,
+      message: 'Validation failed',
+      errors: errors.array().map((err) => err.msg)
+    });
   }
+  next();
+};
+
+export const validateCreateEmployee = [
+  ...baseRules,
+  body('password')
+    .notEmpty().withMessage('Password is required for creating a user account')
+    .isLength({ min: 6 }).withMessage('Password must be at least 6 characters long'),
+  checkErrors
+];
+
+export const validateUpdateEmployee = [
+  ...baseRules,
+  body('password')
+    .optional({ checkFalsy: true })
+    .isLength({ min: 6 }).withMessage('Password must be at least 6 characters long'),
+  checkErrors
 ];

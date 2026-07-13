@@ -1,16 +1,35 @@
 import React, { useState } from 'react';
 import { useTheme } from '../../context/ThemeContext';
+import { useAuth } from '../../context/AuthContext';
 import { Sun, Moon, Bell, Search, Menu, LogOut, User, Settings } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
 const Navbar = ({ onMobileMenuToggle }) => {
   const { darkMode, toggleDarkMode } = useTheme();
+  const { user, logout } = useAuth();
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
   const navigate = useNavigate();
 
   const handleLogout = () => {
-    localStorage.removeItem('rememberMe');
+    logout();
     navigate('/login');
+  };
+
+  const getInitials = (name) => {
+    if (!name) return 'US';
+    const parts = name.split(' ');
+    if (parts.length >= 2) {
+      return (parts[0][0] + parts[1][0]).toUpperCase();
+    }
+    return name.slice(0, 2).toUpperCase();
+  };
+
+  const handleProfileRedirect = () => {
+    setProfileDropdownOpen(false);
+    if (!user) return;
+    if (user.role === 'Admin') navigate('/admin/settings');
+    else if (user.role === 'Manager') navigate('/manager/employees');
+    else navigate('/employee/profile');
   };
 
   return (
@@ -64,15 +83,15 @@ const Navbar = ({ onMobileMenuToggle }) => {
             onClick={() => setProfileDropdownOpen(!profileDropdownOpen)}
             className="flex items-center gap-3 focus:outline-none cursor-pointer group"
           >
-            <div className="h-9 w-9 rounded-full bg-gradient-to-r from-blue-500 to-emerald-500 text-white font-bold flex items-center justify-center text-sm shadow-sm">
-              AD
+            <div className="h-9 w-9 rounded-full bg-gradient-to-r from-blue-500 to-emerald-500 text-white font-bold flex items-center justify-center text-sm shadow-sm select-none">
+              {user ? getInitials(user.name) : 'US'}
             </div>
             <span className="hidden md:inline text-sm font-semibold text-slate-700 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-white transition-all">
-              Admin User
+              {user ? user.name : 'Guest User'}
             </span>
           </button>
 
-          {profileDropdownOpen && (
+          {profileDropdownOpen && user && (
             <>
               {/* Overlay Backdrop to close dropdown */}
               <div 
@@ -82,18 +101,18 @@ const Navbar = ({ onMobileMenuToggle }) => {
 
               <div className="absolute right-0 mt-2.5 w-48 bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 rounded-xl shadow-xl z-50 overflow-hidden transform origin-top-right transition-all">
                 <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-700">
-                  <p className="text-sm font-bold text-slate-800 dark:text-slate-100">Admin User</p>
-                  <p className="text-xs text-slate-400">admin@empsphere.com</p>
+                  <p className="text-sm font-bold text-slate-800 dark:text-slate-100 truncate">{user.name}</p>
+                  <p className="text-xs text-slate-400 truncate">{user.email}</p>
                 </div>
                 <div className="p-1.5 space-y-0.5">
                   <button 
-                    onClick={() => { setProfileDropdownOpen(false); navigate('/settings'); }}
+                    onClick={handleProfileRedirect}
                     className="w-full flex items-center gap-3 px-3 py-2 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-lg text-left cursor-pointer"
                   >
                     <User size={16} /> My Profile
                   </button>
                   <button 
-                    onClick={() => { setProfileDropdownOpen(false); navigate('/settings'); }}
+                    onClick={() => { setProfileDropdownOpen(false); navigate(user.role === 'Admin' ? '/admin/settings' : '/employee/profile'); }}
                     className="w-full flex items-center gap-3 px-3 py-2 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 rounded-lg text-left cursor-pointer"
                   >
                     <Settings size={16} /> Settings

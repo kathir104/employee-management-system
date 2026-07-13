@@ -1,4 +1,5 @@
 import Employee from '../models/Employee.js';
+import User from '../models/User.js';
 import fs from 'fs';
 import path from 'path';
 
@@ -13,19 +14,21 @@ export const employeeController = {
         sortBy = 'createdAt', 
         sortOrder = 'desc',
         page = 1,
-        limit = 10
+        limit = 10,
+        manager // filter by manager if needed
       } = req.query;
 
       // Construct filter query
       const query = {};
 
-      // Search filters (fullName, email, mobile)
+      // Search filters (fullName, email, mobile, designation)
       if (search) {
         const searchRegex = new RegExp(search, 'i');
         query.$or = [
           { fullName: searchRegex },
           { email: searchRegex },
-          { mobile: searchRegex }
+          { mobile: searchRegex },
+          { designation: searchRegex }
         ];
       }
 
@@ -52,7 +55,8 @@ export const employeeController = {
       const employees = await Employee.find(query)
         .sort(sort)
         .skip(skip)
-        .limit(limitNum);
+        .limit(limitNum)
+        .populate('userId', 'role'); // Populate role from User model!
 
       const totalEmployees = await Employee.countDocuments(query);
 
@@ -65,7 +69,13 @@ export const employeeController = {
           limit: limitNum,
           pages: Math.ceil(totalEmployees / limitNum)
         },
-        data: employees
+        data: employees.map(emp => {
+          // Map user role directly to data structure for ease of frontend consumption
+          const role = emp.userId ? emp.userId.role : 'Employee';
+          const json = emp.toJSON();
+          delete json.userId; // clear populated ref object
+          return { ...json, role };
+        })
       });
     } catch (error) {
       next(error);
@@ -75,42 +85,75 @@ export const employeeController = {
   // 2. Get a single employee
   getEmployeeById: async (req, res, next) => {
     try {
-      const employee = await Employee.findById(req.params.id);
+      const employee = await Employee.findById(req.params.id).populate('userId', 'role');
       if (!employee) {
         return res.status(404).json({
           success: false,
           message: 'Employee not found'
         });
       }
+      const role = employee.userId ? employee.userId.role : 'Employee';
+      const json = employee.toJSON();
+      delete json.userId;
       return res.status(200).json({
         success: true,
-        data: employee
+        data: { ...json, role }
       });
     } catch (error) {
       next(error);
     }
   },
 
-  // 3. Create an employee
+  // 3. Create an employee & User profile sync
   createEmployee: async (req, res, next) => {
+    let createdUser = null;
+    let profileImagePath = '';
+    
     try {
-      const { fullName, email, mobile, department, designation, joiningDate, status } = req.body;
+      const { 
+        fullName, 
+        email, 
+        mobile, 
+        department, 
+        designation, 
+        joiningDate, 
+        status, 
+        password, 
+        role = 'Employee', 
+        address, 
+        emergencyContact 
+      } = req.body;
 
-      // Verify unique email first (avoids duplicate Mongo indexing error)
-      const existingEmployee = await Employee.findOne({ email: email.trim().toLowerCase() });
-      if (existingEmployee) {
+      // 1. Check duplicate email in User & Employee collection
+      const existingUser = await User.findOne({ email: email.trim().toLowerCase() });
+      const existingEmp = await Employee.findOne({ email: email.trim().toLowerCase() });
+      if (existingUser || existingEmp) {
+        // Delete uploaded file if it exists to avoid leaking unused files
+        if (req.file) {
+          fs.unlink(req.file.path, () => {});
+        }
         return res.status(409).json({
           success: false,
           message: 'Duplicate email address',
-          errors: ['An employee with this email address already exists.']
+          errors: ['A user or employee with this email address already exists.']
         });
       }
 
-      let avatarPath = '';
+      // 2. Create User account first
+      createdUser = new User({
+        name: fullName.trim(),
+        email: email.trim().toLowerCase(),
+        password, // raw password will be auto-hashed on User pre-save hook
+        role
+      });
+      await createdUser.save();
+
+      // 3. Process avatar upload
       if (req.file) {
-        avatarPath = `/uploads/${req.file.filename}`;
+        profileImagePath = `/uploads/${req.file.filename}`;
       }
 
+      // 4. Create Employee detail record
       const newEmployee = new Employee({
         fullName: fullName.trim(),
         email: email.trim().toLowerCase(),
@@ -119,40 +162,69 @@ export const employeeController = {
         designation: designation.trim(),
         joiningDate,
         status: status || 'Active',
-        avatar: avatarPath
+        profileImage: profileImagePath,
+        address: address ? address.trim() : '',
+        emergencyContact: emergencyContact ? emergencyContact.trim() : '',
+        userId: createdUser._id
       });
 
-      const saved = await newEmployee.save();
+      const savedEmployee = await newEmployee.save();
 
       return res.status(201).json({
         success: true,
-        message: 'Employee added successfully',
-        data: saved
+        message: 'Employee onboarded successfully',
+        data: {
+          ...savedEmployee.toJSON(),
+          role: createdUser.role
+        }
       });
+
     } catch (error) {
+      // ROLLBACK: If User was created but Employee save failed, remove the User!
+      if (createdUser && createdUser._id) {
+        await User.findByIdAndDelete(createdUser._id);
+      }
+      if (req.file) {
+        fs.unlink(req.file.path, () => {});
+      }
       next(error);
     }
   },
 
-  // 4. Update an employee
+  // 4. Update an employee & User profile sync
   updateEmployee: async (req, res, next) => {
     try {
       const id = req.params.id;
-      const employee = await Employee.findById(id);
+      const employee = await Employee.findById(id).populate('userId');
 
       if (!employee) {
+        if (req.file) fs.unlink(req.file.path, () => {});
         return res.status(404).json({
           success: false,
           message: 'Employee not found'
         });
       }
 
-      const { fullName, email, mobile, department, designation, joiningDate, status } = req.body;
+      const { 
+        fullName, 
+        email, 
+        mobile, 
+        department, 
+        designation, 
+        joiningDate, 
+        status, 
+        password, 
+        role, 
+        address, 
+        emergencyContact 
+      } = req.body;
 
-      // Validate email uniqueness if changing email
+      // Validate email uniqueness if changing
       if (email && email.trim().toLowerCase() !== employee.email.toLowerCase()) {
-        const duplicate = await Employee.findOne({ email: email.trim().toLowerCase() });
-        if (duplicate && duplicate.id !== id) {
+        const duplicateEmp = await Employee.findOne({ email: email.trim().toLowerCase() });
+        const duplicateUser = await User.findOne({ email: email.trim().toLowerCase() });
+        if ((duplicateEmp && duplicateEmp.id !== id) || (duplicateUser && duplicateUser.id !== employee.userId?.id)) {
+          if (req.file) fs.unlink(req.file.path, () => {});
           return res.status(409).json({
             success: false,
             message: 'Duplicate email address',
@@ -161,7 +233,7 @@ export const employeeController = {
         }
       }
 
-      // Update fields
+      // Update Employee properties
       if (fullName) employee.fullName = fullName.trim();
       if (email) employee.email = email.trim().toLowerCase();
       if (mobile) employee.mobile = mobile.trim();
@@ -169,32 +241,50 @@ export const employeeController = {
       if (designation) employee.designation = designation.trim();
       if (joiningDate) employee.joiningDate = joiningDate;
       if (status) employee.status = status;
+      if (address !== undefined) employee.address = address.trim();
+      if (emergencyContact !== undefined) employee.emergencyContact = emergencyContact.trim();
 
-      // Handle new avatar upload
+      // Handle avatar updates
       if (req.file) {
-        // Delete old avatar if it exists
-        if (employee.avatar) {
-          const oldFilePath = path.join(process.cwd(), employee.avatar);
+        if (employee.profileImage) {
+          const oldFilePath = path.join(process.cwd(), employee.profileImage);
           fs.unlink(oldFilePath, (err) => {
-            if (err) console.error('Failed to remove old avatar image file:', err.message);
+            if (err) console.error('Failed to unlink old avatar image:', err.message);
           });
         }
-        employee.avatar = `/uploads/${req.file.filename}`;
+        employee.profileImage = `/uploads/${req.file.filename}`;
       }
 
-      const updated = await employee.save();
+      const savedEmployee = await employee.save();
+
+      // Update User profile credentials sync
+      if (employee.userId) {
+        const user = await User.findById(employee.userId._id);
+        if (user) {
+          if (fullName) user.name = fullName.trim();
+          if (email) user.email = email.trim().toLowerCase();
+          if (role) user.role = role;
+          if (password) user.password = password; // Hashed dynamically in User schema hook
+          await user.save();
+        }
+      }
 
       return res.status(200).json({
         success: true,
         message: 'Employee updated successfully',
-        data: updated
+        data: {
+          ...savedEmployee.toJSON(),
+          role: role || employee.userId?.role || 'Employee'
+        }
       });
+
     } catch (error) {
+      if (req.file) fs.unlink(req.file.path, () => {});
       next(error);
     }
   },
 
-  // 5. Delete an employee
+  // 5. Delete an employee & User profile sync
   deleteEmployee: async (req, res, next) => {
     try {
       const id = req.params.id;
@@ -207,22 +297,29 @@ export const employeeController = {
         });
       }
 
-      // Delete avatar file from storage
-      if (employee.avatar) {
-        const oldFilePath = path.join(process.cwd(), employee.avatar);
+      // Delete uploaded profile image
+      if (employee.profileImage) {
+        const oldFilePath = path.join(process.cwd(), employee.profileImage);
         fs.unlink(oldFilePath, (err) => {
-          if (err) console.error('Failed to delete avatar image file:', err.message);
+          if (err) console.error('Failed to unlink deleted employee avatar:', err.message);
         });
+      }
+
+      // Delete User account associated
+      if (employee.userId) {
+        await User.findByIdAndDelete(employee.userId);
       }
 
       await Employee.findByIdAndDelete(id);
 
       return res.status(200).json({
         success: true,
-        message: 'Employee deleted successfully'
+        message: 'Employee profile and credentials deleted successfully'
       });
+
     } catch (error) {
       next(error);
     }
   }
 };
+export default employeeController;

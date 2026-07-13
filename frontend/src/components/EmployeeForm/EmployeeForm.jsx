@@ -2,37 +2,62 @@ import React, { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { yupResolver } from '@hookform/resolvers/yup';
 import * as yup from 'yup';
-import { Upload, X, ArrowLeft } from 'lucide-react';
+import { Upload, X, ArrowLeft, Home, LifeBuoy, Key, Shield } from 'lucide-react';
+import { apiService } from '../../services/api';
 import Button from '../Button/Button';
-import { DEPARTMENTS, STATUS_OPTIONS } from '../../constants';
+import { STATUS_OPTIONS } from '../../constants';
 
-// Yup Validation Schema
-const schema = yup.object().shape({
-  fullName: yup.string()
-    .required('Full Name is required')
-    .min(2, 'Full Name must be at least 2 characters'),
-  email: yup.string()
-    .required('Email address is required')
-    .email('Please enter a valid email address'),
-  mobile: yup.string()
-    .required('Mobile number is required')
-    .matches(/^\+?[0-9\s\-]{8,15}$/, 'Mobile number must be a valid format (8-15 digits)'),
-  department: yup.string()
-    .required('Please select a department')
-    .oneOf(DEPARTMENTS, 'Invalid department'),
-  designation: yup.string()
-    .required('Designation is required')
-    .min(2, 'Designation must be at least 2 characters'),
-  joiningDate: yup.string()
-    .required('Joining date is required'),
-  status: yup.string()
-    .required('Status is required')
-    .oneOf(STATUS_OPTIONS, 'Invalid status')
-});
-
-const EmployeeForm = ({ initialData, onSubmit, onCancel, loading }) => {
+const EmployeeForm = ({ initialData, onSubmit, onCancel, loading, isEdit = false }) => {
   const [avatarPreview, setAvatarPreview] = useState(null);
   const [avatarFile, setAvatarFile] = useState(null);
+  const [departments, setDepartments] = useState(['IT', 'HR', 'Finance', 'Sales', 'Marketing']);
+
+  // Fetch departments list from database
+  useEffect(() => {
+    const fetchDepts = async () => {
+      try {
+        const res = await apiService.getDepartments();
+        if (res.success && res.data.length > 0) {
+          setDepartments(res.data.map(d => d.departmentName));
+        }
+      } catch (err) {
+        console.error('Failed to load dynamic departments:', err.message);
+      }
+    };
+    fetchDepts();
+  }, []);
+
+  // Yup validation rules
+  const schema = yup.object().shape({
+    fullName: yup.string()
+      .required('Full Name is required')
+      .min(2, 'Full Name must be at least 2 characters'),
+    email: yup.string()
+      .required('Email address is required')
+      .email('Please enter a valid email address'),
+    mobile: yup.string()
+      .required('Mobile number is required')
+      .matches(/^\+?[0-9\s\-]{8,15}$/, 'Mobile number must be a valid format (8-15 digits)'),
+    department: yup.string()
+      .required('Please select a department')
+      .oneOf(departments, 'Invalid department selection'),
+    designation: yup.string()
+      .required('Designation is required')
+      .min(2, 'Designation must be at least 2 characters'),
+    joiningDate: yup.string()
+      .required('Joining date is required'),
+    status: yup.string()
+      .required('Status is required')
+      .oneOf(STATUS_OPTIONS, 'Invalid status'),
+    role: yup.string()
+      .required('Role is required')
+      .oneOf(['Admin', 'Manager', 'Employee'], 'Invalid role'),
+    address: yup.string().optional(),
+    emergencyContact: yup.string().optional(),
+    password: isEdit
+      ? yup.string().optional()
+      : yup.string().required('Password is required').min(6, 'Password must be at least 6 characters')
+  });
 
   const {
     register,
@@ -48,7 +73,11 @@ const EmployeeForm = ({ initialData, onSubmit, onCancel, loading }) => {
       department: '',
       designation: '',
       joiningDate: new Date().toISOString().split('T')[0],
-      status: 'Active'
+      status: 'Active',
+      role: 'Employee',
+      address: '',
+      emergencyContact: '',
+      password: ''
     }
   });
 
@@ -61,16 +90,18 @@ const EmployeeForm = ({ initialData, onSubmit, onCancel, loading }) => {
       setValue('department', initialData.department || '');
       setValue('designation', initialData.designation || '');
       
-      // Parse ISO string to YYYY-MM-DD for date input
       if (initialData.joiningDate) {
         const formattedDate = new Date(initialData.joiningDate).toISOString().split('T')[0];
         setValue('joiningDate', formattedDate);
       }
       
       setValue('status', initialData.status || 'Active');
+      setValue('role', initialData.role || 'Employee');
+      setValue('address', initialData.address || '');
+      setValue('emergencyContact', initialData.emergencyContact || '');
       
-      if (initialData.avatar) {
-        setAvatarPreview(initialData.avatar);
+      if (initialData.profileImage) {
+        setAvatarPreview(initialData.profileImage);
       }
     }
   }, [initialData, setValue]);
@@ -91,7 +122,6 @@ const EmployeeForm = ({ initialData, onSubmit, onCancel, loading }) => {
   const handleRemoveAvatar = () => {
     setAvatarFile(null);
     setAvatarPreview(null);
-    // Clear the input value
     const fileInput = document.getElementById('avatar-input');
     if (fileInput) fileInput.value = '';
   };
@@ -105,6 +135,13 @@ const EmployeeForm = ({ initialData, onSubmit, onCancel, loading }) => {
     formData.append('designation', data.designation);
     formData.append('joiningDate', data.joiningDate);
     formData.append('status', data.status);
+    formData.append('role', data.role);
+    formData.append('address', data.address || '');
+    formData.append('emergencyContact', data.emergencyContact || '');
+    
+    if (data.password) {
+      formData.append('password', data.password);
+    }
     
     if (avatarFile) {
       formData.append('avatar', avatarFile);
@@ -115,199 +152,219 @@ const EmployeeForm = ({ initialData, onSubmit, onCancel, loading }) => {
 
   return (
     <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-6">
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        
-        {/* Left Column: Avatar Upload Box */}
-        <div className="lg:col-span-1 flex flex-col items-center p-6 bg-slate-50 dark:bg-slate-900 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800">
-          <span className="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-4">Profile Photo</span>
-          
-          <div className="relative w-36 h-36 rounded-full overflow-hidden bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex items-center justify-center group shadow-xs">
-            {avatarPreview ? (
-              <img 
-                src={avatarPreview} 
-                alt="Profile Preview" 
-                className="w-full h-full object-cover" 
-              />
-            ) : (
-              <Upload size={32} className="text-slate-400 dark:text-slate-500" />
-            )}
-            
-            <label 
-              htmlFor="avatar-input" 
-              className="absolute inset-0 bg-black/40 text-white text-xs font-semibold flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity duration-200 cursor-pointer"
-            >
-              Change Photo
-            </label>
-          </div>
-
-          <input
-            id="avatar-input"
-            type="file"
-            accept="image/*"
-            onChange={handleAvatarChange}
-            className="hidden"
-          />
-
-          <span className="text-[11px] text-slate-400 mt-3 text-center">
-            Upload JPEG, PNG or WebP. Max 5MB.
-          </span>
-
-          {avatarPreview && (
-            <button
-              type="button"
-              onClick={handleRemoveAvatar}
-              className="mt-4 flex items-center gap-1 text-xs font-bold text-red-500 hover:text-red-600 bg-red-50 dark:bg-red-950/20 px-3 py-1.5 rounded-lg cursor-pointer transition-colors"
-            >
-              <X size={14} /> Remove Photo
-            </button>
+      
+      {/* Avatar Photo Section */}
+      <div className="flex flex-col sm:flex-row items-center gap-5 pb-6 border-b border-slate-100 dark:border-slate-700/50">
+        <div className="relative h-20 w-20 rounded-full bg-slate-50 dark:bg-slate-900 border-2 border-dashed border-slate-300 dark:border-slate-700 flex items-center justify-center overflow-hidden shadow-xs shrink-0">
+          {avatarPreview ? (
+            <img src={avatarPreview} alt="Avatar Preview" className="h-full w-full object-cover" />
+          ) : (
+            <span className="text-2xl text-slate-400">👤</span>
           )}
         </div>
-
-        {/* Right Column: Form Inputs Grid */}
-        <div className="lg:col-span-2 space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            
-            {/* Full Name */}
-            <div className="flex flex-col gap-1.5 sm:col-span-2">
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                Full Name <span className="text-red-500">*</span>
-              </label>
+        <div className="flex flex-col gap-2 text-center sm:text-left">
+          <span className="text-xs font-bold text-slate-700 dark:text-slate-350">Profile Picture (Optional)</span>
+          <div className="inline-flex gap-2 justify-center sm:justify-start">
+            <label className="px-3.5 py-1.5 bg-blue-600 text-white rounded-lg text-xs font-semibold hover:bg-blue-700 cursor-pointer shadow-xs transition-all">
+              Upload Image
               <input
-                type="text"
-                placeholder="e.g. Jane Doe"
-                {...register('fullName')}
-                className={`px-4 py-2 border rounded-xl bg-white dark:bg-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm transition-all
-                  ${errors.fullName ? 'border-red-500 focus:ring-red-400' : 'border-slate-200 dark:border-slate-700'}`}
+                id="avatar-input"
+                type="file"
+                accept="image/*"
+                onChange={handleAvatarChange}
+                className="hidden"
               />
-              {errors.fullName && (
-                <span className="text-xs text-red-500 font-medium mt-0.5">{errors.fullName.message}</span>
-              )}
-            </div>
-
-            {/* Email */}
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                Email Address <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="email"
-                placeholder="e.g. jane.doe@company.com"
-                {...register('email')}
-                className={`px-4 py-2 border rounded-xl bg-white dark:bg-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm transition-all
-                  ${errors.email ? 'border-red-500 focus:ring-red-400' : 'border-slate-200 dark:border-slate-700'}`}
-              />
-              {errors.email && (
-                <span className="text-xs text-red-500 font-medium mt-0.5">{errors.email.message}</span>
-              )}
-            </div>
-
-            {/* Mobile */}
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                Mobile Number <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="text"
-                placeholder="e.g. +1234567890"
-                {...register('mobile')}
-                className={`px-4 py-2 border rounded-xl bg-white dark:bg-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm transition-all
-                  ${errors.mobile ? 'border-red-500 focus:ring-red-400' : 'border-slate-200 dark:border-slate-700'}`}
-              />
-              {errors.mobile && (
-                <span className="text-xs text-red-500 font-medium mt-0.5">{errors.mobile.message}</span>
-              )}
-            </div>
-
-            {/* Department */}
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                Department <span className="text-red-500">*</span>
-              </label>
-              <select
-                {...register('department')}
-                className={`px-3.5 py-2 border rounded-xl bg-white dark:bg-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm cursor-pointer transition-all
-                  ${errors.department ? 'border-red-500 focus:ring-red-400' : 'border-slate-200 dark:border-slate-700'}`}
+            </label>
+            {avatarPreview && (
+              <button
+                type="button"
+                onClick={handleRemoveAvatar}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/20 cursor-pointer"
+                title="Remove Avatar Image"
               >
-                <option value="">-- Select Department --</option>
-                {DEPARTMENTS.map((dept) => (
-                  <option key={dept} value={dept}>{dept}</option>
-                ))}
-              </select>
-              {errors.department && (
-                <span className="text-xs text-red-500 font-medium mt-0.5">{errors.department.message}</span>
-              )}
-            </div>
-
-            {/* Designation */}
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                Designation <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="text"
-                placeholder="e.g. Engineering Manager"
-                {...register('designation')}
-                className={`px-4 py-2 border rounded-xl bg-white dark:bg-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm transition-all
-                  ${errors.designation ? 'border-red-500 focus:ring-red-400' : 'border-slate-200 dark:border-slate-700'}`}
-              />
-              {errors.designation && (
-                <span className="text-xs text-red-500 font-medium mt-0.5">{errors.designation.message}</span>
-              )}
-            </div>
-
-            {/* Joining Date */}
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                Joining Date <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="date"
-                {...register('joiningDate')}
-                className={`px-4 py-2 border rounded-xl bg-white dark:bg-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm transition-all
-                  ${errors.joiningDate ? 'border-red-500 focus:ring-red-400' : 'border-slate-200 dark:border-slate-700'}`}
-              />
-              {errors.joiningDate && (
-                <span className="text-xs text-red-500 font-medium mt-0.5">{errors.joiningDate.message}</span>
-              )}
-            </div>
-
-            {/* Status */}
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                Status
-              </label>
-              <select
-                {...register('status')}
-                className="px-3.5 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm cursor-pointer transition-all"
-              >
-                <option value="Active">Active</option>
-                <option value="Inactive">Inactive</option>
-              </select>
-            </div>
-
+                <X size={16} />
+              </button>
+            )}
           </div>
+          <span className="text-[10px] text-slate-400">Supports PNG, JPG, or WEBP. Max size 5MB.</span>
         </div>
-
       </div>
 
-      {/* Action Footer Buttons */}
-      <div className="flex items-center justify-end gap-3 pt-6 border-t border-slate-100 dark:border-slate-700/50">
+      {/* Main Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+        {/* Full Name */}
+        <div className="flex flex-col gap-1.5">
+          <label className="text-xs font-bold text-slate-700 dark:text-slate-305">Full Name</label>
+          <input
+            type="text"
+            {...register('fullName')}
+            placeholder="e.g. John Doe"
+            className="px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm transition-all"
+          />
+          {errors.fullName && <span className="text-[10px] font-bold text-red-500">{errors.fullName.message}</span>}
+        </div>
+
+        {/* Email */}
+        <div className="flex flex-col gap-1.5">
+          <label className="text-xs font-bold text-slate-700 dark:text-slate-305">Email Address</label>
+          <input
+            type="email"
+            {...register('email')}
+            placeholder="e.g. john.doe@company.com"
+            className="px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm transition-all"
+          />
+          {errors.email && <span className="text-[10px] font-bold text-red-500">{errors.email.message}</span>}
+        </div>
+
+        {/* Password */}
+        <div className="flex flex-col gap-1.5">
+          <label className="text-xs font-bold text-slate-700 dark:text-slate-305">
+            <div className="flex items-center gap-1">
+              <Key size={12} /> {isEdit ? 'Change Password (Optional)' : 'Password'}
+            </div>
+          </label>
+          <input
+            type="password"
+            {...register('password')}
+            placeholder={isEdit ? 'Leave blank to keep password' : 'Enter login password'}
+            className="px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm transition-all"
+          />
+          {errors.password && <span className="text-[10px] font-bold text-red-500">{errors.password.message}</span>}
+        </div>
+
+        {/* Mobile Number */}
+        <div className="flex flex-col gap-1.5">
+          <label className="text-xs font-bold text-slate-700 dark:text-slate-305">Mobile Number</label>
+          <input
+            type="text"
+            {...register('mobile')}
+            placeholder="e.g. +1234567890"
+            className="px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm transition-all"
+          />
+          {errors.mobile && <span className="text-[10px] font-bold text-red-500">{errors.mobile.message}</span>}
+        </div>
+
+        {/* Role Select Dropdown */}
+        <div className="flex flex-col gap-1.5">
+          <label className="text-xs font-bold text-slate-700 dark:text-slate-305">
+            <div className="flex items-center gap-1">
+              <Shield size={12} /> Portal Role
+            </div>
+          </label>
+          <select
+            {...register('role')}
+            className="px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm transition-all cursor-pointer"
+          >
+            <option value="Employee">Employee (Normal Workspace)</option>
+            <option value="Manager">Manager (Department Team Leader)</option>
+            <option value="Admin">Admin (Full Control Workspace)</option>
+          </select>
+          {errors.role && <span className="text-[10px] font-bold text-red-500">{errors.role.message}</span>}
+        </div>
+
+        {/* Department Dropdown */}
+        <div className="flex flex-col gap-1.5">
+          <label className="text-xs font-bold text-slate-700 dark:text-slate-305">Department</label>
+          <select
+            {...register('department')}
+            className="px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm transition-all cursor-pointer"
+          >
+            <option value="">-- Choose Department --</option>
+            {departments.map((dept) => (
+              <option key={dept} value={dept}>{dept}</option>
+            ))}
+          </select>
+          {errors.department && <span className="text-[10px] font-bold text-red-500">{errors.department.message}</span>}
+        </div>
+
+        {/* Designation */}
+        <div className="flex flex-col gap-1.5">
+          <label className="text-xs font-bold text-slate-700 dark:text-slate-305">Designation</label>
+          <input
+            type="text"
+            {...register('designation')}
+            placeholder="e.g. Lead Architect"
+            className="px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm transition-all"
+          />
+          {errors.designation && <span className="text-[10px] font-bold text-red-500">{errors.designation.message}</span>}
+        </div>
+
+        {/* Joining Date */}
+        <div className="flex flex-col gap-1.5">
+          <label className="text-xs font-bold text-slate-700 dark:text-slate-305">Joining Date</label>
+          <input
+            type="date"
+            {...register('joiningDate')}
+            className="px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm transition-all cursor-pointer"
+          />
+          {errors.joiningDate && <span className="text-[10px] font-bold text-red-500">{errors.joiningDate.message}</span>}
+        </div>
+
+        {/* Status */}
+        <div className="flex flex-col gap-1.5">
+          <label className="text-xs font-bold text-slate-700 dark:text-slate-305">Engagement Status</label>
+          <select
+            {...register('status')}
+            className="px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm transition-all cursor-pointer"
+          >
+            <option value="Active">Active</option>
+            <option value="Inactive">Inactive</option>
+          </select>
+          {errors.status && <span className="text-[10px] font-bold text-red-500">{errors.status.message}</span>}
+        </div>
+
+        {/* Address */}
+        <div className="flex flex-col gap-1.5 sm:col-span-2">
+          <label className="text-xs font-bold text-slate-700 dark:text-slate-305">
+            <div className="flex items-center gap-1">
+              <Home size={12} /> Home Address (Optional)
+            </div>
+          </label>
+          <input
+            type="text"
+            {...register('address')}
+            placeholder="e.g. 123 Tech Boulevard, Apartment 4B"
+            className="px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm transition-all"
+          />
+        </div>
+
+        {/* Emergency Contact */}
+        <div className="flex flex-col gap-1.5 sm:col-span-2">
+          <label className="text-xs font-bold text-slate-700 dark:text-slate-305">
+            <div className="flex items-center gap-1">
+              <LifeBuoy size={12} /> Emergency Contact details (Optional)
+            </div>
+          </label>
+          <input
+            type="text"
+            {...register('emergencyContact')}
+            placeholder="e.g. Spouse: Mary Jane (+1555888999)"
+            className="px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm transition-all"
+          />
+        </div>
+      </div>
+
+      {/* Buttons */}
+      <div className="flex justify-end gap-3.5 pt-6 border-t border-slate-100 dark:border-slate-700/50">
         <Button
-          onClick={onCancel}
+          type="button"
           variant="secondary"
-          className="cursor-pointer"
+          onClick={onCancel}
+          disabled={loading}
+          className="flex items-center gap-2 cursor-pointer"
         >
-          Cancel
+          <ArrowLeft size={16} /> Cancel
         </Button>
         <Button
           type="submit"
-          loading={loading}
           variant="primary"
+          loading={loading}
           className="cursor-pointer"
         >
-          {initialData ? 'Save Changes' : 'Create Employee'}
+          {isEdit ? 'Save Profile' : 'Onboard Employee'}
         </Button>
       </div>
+
     </form>
   );
 };

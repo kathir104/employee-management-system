@@ -42,15 +42,29 @@ const employeeSchema = new mongoose.Schema({
     },
     default: 'Active'
   },
-  avatar: {
+  profileImage: {
     type: String,
     default: ''
+  },
+  address: {
+    type: String,
+    trim: true,
+    default: ''
+  },
+  emergencyContact: {
+    type: String,
+    trim: true,
+    default: ''
+  },
+  userId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'User',
+    default: null
   }
 }, {
   timestamps: true
 });
 
-// Clean JSON response
 employeeSchema.set('toJSON', {
   transform: (document, returnedObject) => {
     returnedObject.id = returnedObject._id.toString();
