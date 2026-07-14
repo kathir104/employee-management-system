@@ -37,7 +37,7 @@ const Login = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    
+
     if (!email.trim() || !password.trim()) {
       toast.error('Please enter both your email address and password.');
       return;
@@ -46,11 +46,11 @@ const Login = () => {
     setSubmitLoading(true);
     try {
       const loggedUser = await login(email.trim().toLowerCase(), password);
-      
+
       if (rememberMe) {
         localStorage.setItem('rememberMe', 'true');
       }
-      
+
       toast.success(`Success! Logged in as ${loggedUser.name}`);
       redirectByRole(loggedUser.role);
     } catch (error) {
@@ -63,7 +63,7 @@ const Login = () => {
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-900 flex items-center justify-center p-4 transition-colors duration-200">
       <div className="max-w-4xl w-full bg-white dark:bg-slate-800 rounded-3xl shadow-xl overflow-hidden grid grid-cols-1 md:grid-cols-2 border border-slate-100 dark:border-slate-700/50">
-        
+
         {/* Left Column: Form Section */}
         <div className="p-8 sm:p-12 flex flex-col justify-center">
           <div className="mb-8">
@@ -147,25 +147,12 @@ const Login = () => {
               Sign Up here
             </button>
           </div>
-
-          {/* Quick Info Credentials Box */}
-          <div className="mt-6 p-4 rounded-2xl bg-blue-50/50 dark:bg-blue-950/20 border border-blue-100/50 dark:border-blue-900/30">
-            <div className="flex items-start gap-3">
-              <ShieldAlert size={16} className="text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
-              <div className="text-xs text-blue-700 dark:text-blue-300 space-y-1">
-                <p className="font-bold">Role-Based Demo Logins (Password: same as username):</p>
-                <p>🔑 Admin: <span className="font-mono bg-blue-100/50 dark:bg-blue-900/50 px-1 py-0.5 rounded">admin@empsphere.com</span> / <span className="font-mono">admin123</span></p>
-                <p>🔑 Manager: <span className="font-mono bg-blue-100/50 dark:bg-blue-900/50 px-1 py-0.5 rounded">manager@empsphere.com</span> / <span className="font-mono">manager123</span></p>
-                <p>🔑 Employee: <span className="font-mono bg-blue-100/50 dark:bg-blue-900/50 px-1 py-0.5 rounded">employee@empsphere.com</span> / <span className="font-mono">employee123</span></p>
-              </div>
-            </div>
-          </div>
         </div>
 
         {/* Right Column: Graphic Section */}
         <div className="hidden md:flex flex-col items-center justify-center p-12 bg-slate-900 text-white relative">
           <div className="absolute inset-0 opacity-20 bg-[radial-gradient(#3b82f6_1px,transparent_1px)] [background-size:16px_16px]" />
-          
+
           <div className="relative text-center max-w-sm space-y-4">
             <div className="inline-flex p-3 bg-blue-500/10 rounded-2xl border border-blue-500/20 mb-2">
               <span className="text-3xl">🛡️</span>
